@@ -56,6 +56,21 @@ task and Claude will trigger the right one.
 *(To use in a claude.ai Project instead: create a Project, paste a `SKILL.md` body as custom
 instructions, and upload that skill's bundled `knowledge/` or `corpus/` files as Project knowledge.)*
 
+## Other AI tools (Codex, Cursor, Gemini)
+
+These skills are **tool-neutral** — each specialist's instructions and its cited corpus are plain
+Markdown, so the same method runs in **Codex CLI** (`AGENTS.md`), **Cursor** (`.cursor/rules`), and
+**Gemini CLI** (`GEMINI.md` + commands), not only Claude Code. Every tool's packaging is generated
+from one source, so each gets the identical body.
+
+One honest caveat: Galangal Flow's playbooks are **eval-certified only on their frozen Claude
+baseline**. On any other tool they run **governed and best-effort (Tier-2), not certified**, until
+that runtime has its own recorded baseline — each non-Claude bundle states this in a banner. The
+aggregates-only privacy boundary is enforced in code, beneath the model, so it holds on every tool.
+
+The ready-to-install Codex/Cursor/Gemini bundles ship with the full kit; this public repo is the
+Claude Code plugin.
+
 ## Try it in 30 seconds
 
 **Diagnose a PLG funnel** — `examples/sample-plg-funnel.csv` has a signup→activation drop over the
