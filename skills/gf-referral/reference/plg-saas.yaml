@@ -8,10 +8,12 @@ overrides:
       Share of new signups reaching the product's aha event within 3 days.
       For PLG the aha event must be a value moment (e.g. "created first
       project AND invited a teammate"), never a setup step.
+    extract: { entry: signup_event, target: activation_event, days: [0, 2] }
   - id: paying_conversion
     definition: >
       Share of a signup cohort converting to a paid plan by day 30
       (self-serve checkout), split free-tier vs. trial starts.
+    extract: { entry: signup_event, target: payment_event, days: [0, 30] }
 metrics:
   - id: trial_to_paid
     name: Trial→paid conversion
@@ -21,6 +23,8 @@ metrics:
     sources: [trial_start_event, payment_event]
     why_it_matters: The PLG revenue lever; benchmarked separately from freemium conversion.
     unit: percent
+    rollup: cohort
+    count_basis: user
 
   - id: expansion_signups
     name: Invited-user signups
@@ -30,3 +34,5 @@ metrics:
     sources: [signup_event, invite_event]
     why_it_matters: The PLG loop — product usage generating acquisition.
     unit: count
+    rollup: sum
+    count_basis: user

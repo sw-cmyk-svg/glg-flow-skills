@@ -72,7 +72,12 @@ Reuse the `diagnose` discipline (the companion `gf-diagnose` skill) on the reten
 must trace to a query result; label confidence per `./reference/GUARDRAILS.md`.
 
 1. **Confirm the retention metric** maps to the spec (`w1_retention`, `w4_retention`,
-   `weekly_active_users` in `./reference/metric-spec.yaml`). Flag if the client's definition differs (as the
+   `m1_retention`, `weekly_active_users` in `./reference/metric-spec.yaml`). Month-1 retention
+   (`m1_retention`) is activity in days 30–59 after each person's own signup, not "active next
+   calendar month". Because every window runs from the person's signup, weekly cohorts pool exactly
+   into monthly ones: the `gf-diagnose` rollup tool does this from a weekly retention CSV that carries
+   a `month_1_retained` column. Without that column there is no month-1 number, so don't stretch
+   week-4 into one, and check the definition before setting it against the corpus's 1-month benchmark. Flag if the client's definition differs (as the
    corpus benchmarks themselves do — Pendo's retention / stickiness definitions ≠ the spec's exact
    ids; `n-day` vs `unbounded` vs `bracket` retention are different measures — say which is in use).
 2. **Read the curve shape first.** Cite `ret-benchmark-retention-curve-pendo`

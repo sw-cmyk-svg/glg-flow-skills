@@ -2,6 +2,45 @@
 # Tool-agnostic: adapters render these, connectors populate them,
 # playbooks and knowledge cards cite them by id.
 version: 0.1.0
+# Granularity (P11). The atomic grain is a declared floor, not hard-coded:
+# `week` for the paste / aggregate path, `day` once a live connector supplies
+# daily rows. Every coarser period is a roll-up of floor units, done by
+# adapters/_shared/rollup.mjs according to each metric's `rollup` kind:
+#   sum      — additive counts / amounts; exact over any period.
+#   distinct — distinct people per floor unit. NEVER summed into a period total
+#              (a person active in 3 weeks would count 3 times): a coarser period
+#              reports the average per floor unit (`<id>_avg_per_week`), which is
+#              exact. Distinct people over the period itself come only from the
+#              source: a native period export, or the connector counting at period
+#              grain. A daily floor does not fix this — days don't sum either.
+#   ratio    — recomputed from summed numerator ÷ summed denominator; never
+#              an average of floor-unit ratios. `complement: true` = 1 − ratio.
+#   cohort   — a rate over a signup / first-event cohort. Cohorts are disjoint,
+#              so a period pools the floor cohorts that started in it (labelled
+#              "weekly cohorts grouped by month"). Each window is measured from a
+#              person's own signup, so pooling is exact: week-1 of March's signups,
+#              or month-1 (m1_retention, days 30–59) of March's signups.
+#   snapshot — a point-in-time share or stock; a period takes its last unit.
+#   none     — medians, top-decile shares: cannot roll up; ask the source.
+# Every metric also declares its `count_basis` — WHAT is counted: `user` (a
+# person or account, each counted once), `session` (a visit), `event` (an action
+# such as an order), or `amount` (money / value). A ratio declares both parts:
+# `{ numerator: event, denominator: user }`. A share (unit: percent) must count
+# like with like — per-user and per-session conversion are different metrics,
+# never one id that means either. Sessions, events and amounts are additive, so
+# they roll up to exact period totals; only `user` counts can be `distinct`.
+# Names like `weekly_revenue` keep their ids (cited everywhere); at a coarser
+# period they mean "revenue for that period".
+# `extract` (P12, optional): the recipe GF's warehouse template generator
+# reads to break a metric down by a registered
+# dimension — `entry` (the source event that puts a person in the count; each
+# person counts once, on their first one), `target` (the event that qualifies
+# the numerator) and, for cohorts, `days: [from, to]` after the person's own
+# entry. Person counts only. `any_activity_event` means any event at all. An
+# overlay override never inherits it: it declares its own or has none.
+grain:
+  floor: week
+  periods: [week, month, quarter, year, custom]
 metrics:
   - id: unique_visitors
     name: Unique visitors
@@ -11,6 +50,9 @@ metrics:
     sources: [pageview_or_first_open_event]
     why_it_matters: Top-of-funnel volume; denominator for every acquisition rate.
     unit: count
+    rollup: distinct
+    count_basis: user
+    extract: { entry: pageview_or_first_open_event }
 
   - id: signup_rate
     name: Visitor→signup conversion
@@ -20,6 +62,9 @@ metrics:
     sources: [pageview_or_first_open_event, signup_event]
     why_it_matters: Measures message-market fit of the acquisition surface.
     unit: percent
+    rollup: { kind: ratio, numerator: new_signups, denominator: unique_visitors }
+    count_basis: { numerator: user, denominator: user }
+    extract: { entry: pageview_or_first_open_event, target: signup_event }
 
   - id: new_signups
     name: New signups
@@ -29,6 +74,9 @@ metrics:
     sources: [signup_event]
     why_it_matters: Cohort entry point; denominator for activation.
     unit: count
+    rollup: sum
+    count_basis: user
+    extract: { entry: signup_event }
 
   - id: activation_rate
     name: Activation rate
@@ -41,6 +89,9 @@ metrics:
     sources: [signup_event, activation_event]
     why_it_matters: The strongest early predictor of retention; the first leak to check.
     unit: percent
+    rollup: cohort
+    count_basis: user
+    extract: { entry: signup_event, target: activation_event, days: [0, 6] }
 
   - id: time_to_activation
     name: Median time to activation
@@ -50,6 +101,8 @@ metrics:
     sources: [signup_event, activation_event]
     why_it_matters: Long time-to-value predicts drop-off even among eventual activators.
     unit: hours
+    rollup: none
+    count_basis: user
 
   - id: w1_retention
     name: Week-1 retention
@@ -59,6 +112,9 @@ metrics:
     sources: [signup_event, any_activity_event]
     why_it_matters: First repeat-usage signal; shape of the curve matters more than the level.
     unit: percent
+    rollup: cohort
+    count_basis: user
+    extract: { entry: signup_event, target: any_activity_event, days: [7, 13] }
 
   - id: w4_retention
     name: Week-4 retention
@@ -68,6 +124,27 @@ metrics:
     sources: [signup_event, any_activity_event]
     why_it_matters: Where retention curves flatten (or don't); the habit signal.
     unit: percent
+    rollup: cohort
+    count_basis: user
+    extract: { entry: signup_event, target: any_activity_event, days: [28, 34] }
+
+  - id: m1_retention
+    name: Month-1 retention
+    stage: retention
+    definition: >
+      Share of a signup cohort active in days 30–59 after signup (a rolling
+      30-day window from each person's own signup, the standard N-day form —
+      not "active in the next calendar month", which gives early- and
+      late-month signups unequal exposure).
+    formula: active_days_30_to_59 / cohort_size
+    sources: [signup_event, any_activity_event]
+    why_it_matters: >
+      The retention point monthly reporting asks for. Measured from each
+      person's own signup, so weekly cohorts pool exactly into a monthly one.
+    unit: percent
+    rollup: cohort
+    count_basis: user
+    extract: { entry: signup_event, target: any_activity_event, days: [30, 59] }
 
   - id: weekly_active_users
     name: Weekly active users
@@ -77,6 +154,9 @@ metrics:
     sources: [any_activity_event]
     why_it_matters: The base the business compounds on; trend beats level.
     unit: count
+    rollup: distinct
+    count_basis: user
+    extract: { entry: any_activity_event }
 
   - id: paying_conversion
     name: Conversion to paying
@@ -86,6 +166,9 @@ metrics:
     sources: [signup_event, payment_event]
     why_it_matters: Ties the funnel to money; the metric a P&L owner reads first.
     unit: percent
+    rollup: cohort
+    count_basis: user
+    extract: { entry: signup_event, target: payment_event, days: [0, 30] }
 
   - id: weekly_revenue
     name: Weekly revenue
@@ -95,6 +178,8 @@ metrics:
     sources: [payment_event]
     why_it_matters: Ground truth the whole spec must reconcile against.
     unit: currency
+    rollup: sum
+    count_basis: amount
 
   - id: arpu
     name: Average revenue per weekly active user
@@ -104,3 +189,5 @@ metrics:
     sources: [payment_event, any_activity_event]
     why_it_matters: Monetization density; separates growth in users from growth in value.
     unit: currency
+    rollup: { kind: ratio, numerator: weekly_revenue, denominator: weekly_active_users }
+    count_basis: { numerator: amount, denominator: user }

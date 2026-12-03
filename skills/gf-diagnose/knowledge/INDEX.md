@@ -1,7 +1,7 @@
-# Knowledge base index — v0.1.0
+# Knowledge base index — v0.2.0
 
 Validated by `tools/validate-cards.mjs` (`node tools/validate-cards.mjs` must
-report `cards: OK (28 validated)` with zero errors). Client instances record
+report `cards: OK (30 validated)` with zero errors). Client instances record
 this version at install time (hard rule 5) — a client's copilot always knows
 which knowledge base version it was provisioned against.
 
@@ -20,7 +20,7 @@ which knowledge base version it was provisioned against.
 | scarcity-urgency | C | Scarcity & urgency |
 | social-proof | B | Social proof |
 
-## Methods (6)
+## Methods (7)
 
 | id | grade | title |
 |---|---|---|
@@ -28,6 +28,7 @@ which knowledge base version it was provisioned against.
 | no-peeking | A | No peeking — stopping rules and repeated significance testing |
 | post-hoc-segments | A | Post-hoc segmentation and the multiple-comparisons trap |
 | prioritization-ice-pxl | C | Prioritization scoring — ICE and PXL |
+| sample-ratio-mismatch | A | Sample-ratio mismatch — check the split before reading the lift |
 | test-full-weeks | B | Run tests in whole weeks |
 | when-not-to-test | B | When not to test — reversible bets under low traffic |
 
@@ -41,7 +42,7 @@ which knowledge base version it was provisioned against.
 | visitor-to-signup | B | Marketing-site visitor-to-signup — PLG SaaS |
 | w1-retention-saas | C | Week-1 retention curve — PLG SaaS cohorts |
 
-## Judgment (7)
+## Judgment (8)
 
 | id | grade | title |
 |---|---|---|
@@ -50,5 +51,6 @@ which knowledge base version it was provisioned against.
 | experiment-requires-measurable-hypothesis | B | Every experiment needs a measurable hypothesis — including discovery tests |
 | tactics-need-enabling-conditions | C | A failed tactic is usually missing scaffolding, not broken |
 | match-measurement-horizon-to-mechanism | C | Match the measurement horizon to the mechanism, not the reporting cycle |
+| novelty-and-primacy-effects | B | Novelty and primacy effects — an early read can fade or recover |
 | quant-to-qual-escalation | C | Escalate from quantitative to qualitative when breakdowns stop producing hypotheses |
 | copilot-confidence-boundary | C | Two-tier confidence boundary — label soft overreach, refuse hard stops |

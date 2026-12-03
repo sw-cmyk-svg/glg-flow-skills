@@ -1,0 +1,15 @@
+{
+  "validation_plan": {
+    "change": "a 3-step activation checklist replaces the empty dashboard for new workspaces",
+    "chosen_method": "experiment",
+    "primary_metric": "activation_rate",
+    "decision_criteria": {
+      "success": "activation_rate is at least 1.0 percentage point higher in the variant, with the 95% interval excluding zero",
+      "failure": "activation_rate is significantly lower in the variant, or w1_retention is significantly lower",
+      "inconclusive": "anything else, including an interval that spans zero"
+    },
+    "guardrail_metrics": ["w1_retention"],
+    "horizon_weeks": 4,
+    "rollback_trigger": null
+  }
+}

@@ -3,7 +3,7 @@
 [![Install as a Claude Code plugin](https://img.shields.io/badge/Claude_Code-install_plugin-d97757?logo=anthropic&logoColor=white)](#install)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Six installable [Claude skills](https://docs.claude.com/en/docs/claude-code/skills), packaged as
+Seven installable [Claude skills](https://docs.claude.com/en/docs/claude-code/skills), packaged as
 one plugin, that turn Claude into a **scope-disciplined, evidence-grounded growth specialist**
 instead of a general chat. This is the **public sampler** — it shows the method; it is not
 the full product.
@@ -11,6 +11,10 @@ the full product.
 - **`gf-diagnose`** — diagnoses a growth funnel from **aggregate-only** weekly CSVs (funnel /
   retention / revenue): validates the measurement framework first, surfaces leaks as *candidates for
   a human to confirm* (never verdicts), sizes them against benchmarks, cites every finding.
+- **`gf-readout`** — reads out a finished A/B test or rollout against the bar set **before** it ran:
+  checks validity first (sample-ratio mismatch, stopped early), lets a breached guardrail override a win,
+  won't move the goalposts to a winning segment, and returns win / loss / inconclusive / no valid read.
+  Ships a dependency-free tool so lift, interval and p-value come from code, not the model.
 - **`gf-activation`** — arrival → first value ("aha"): onboarding, time-to-value, activation rate.
 - **`gf-retention`** — after first value: habit, stickiness, churn, re-engagement / win-back.
 - **`gf-monetization`** — usage → revenue: pricing, packaging, paywalls, free-to-paid, expansion.
@@ -80,6 +84,12 @@ benchmarks, and cites cards by id — not a confident verdict. (`examples/sample
 an e-commerce-shaped funnel for contrast — the diagnose knowledge base is PLG-SaaS, so it will tell
 you honestly when no benchmark card fits a given step.)
 
+**Read out a test** — `examples/sample-readout-plan.json` is the bar a team set before an
+activation-checklist A/B test; `examples/sample-readout-counts.csv` is each arm's users and conversions.
+Attach both and ask *"did the checklist win? should we ship?"* The skill runs its bundled
+`compute-readout` tool, checks the split and the run length first, and holds the +0.8-point lift to the
+pre-registered bar. Expect an honest *inconclusive* (the interval spans zero), not a ship call.
+
 **Ask a specialist** — e.g. gf-activation: *"users sign up but don't reach first value — fix our
 onboarding."* You get a scoped answer that first pins down your "aha" moment and checks it's actually
 an activation problem, then cited recommendations with honesty caveats. Try an off-scope question
@@ -92,7 +102,8 @@ an activation problem, then cited recommendations with honesty caveats. Try an o
   plugin.json          # plugin manifest
   marketplace.json     # marketplace entry (claude plugin marketplace add)
 skills/
-  gf-diagnose/         SKILL.md + knowledge/ (cited cards) + spec/ + HARD-RULES.md
+  gf-diagnose/         SKILL.md + knowledge/ (cited cards) + spec/ + HARD-RULES.md + tools/ (period rollup)
+  gf-readout/          SKILL.md + knowledge/ + spec/ + HARD-RULES.md + tools/ (compute-readout)
   gf-activation/       SKILL.md + corpus/ (29 units) + reference/ (framework, guardrails, spec)
   gf-retention/        SKILL.md + corpus/ (19 units) + reference/
   gf-monetization/     SKILL.md + corpus/ (18 units) + reference/
@@ -101,6 +112,8 @@ skills/
 examples/
   sample-plg-funnel.csv
   sample-weekly-funnel.csv
+  sample-readout-plan.json
+  sample-readout-counts.csv
 LICENSE
 ```
 

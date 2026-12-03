@@ -2,12 +2,14 @@
 name: gf-diagnose
 description: >-
   Diagnose a product's growth funnel from AGGREGATE-ONLY weekly CSVs (funnel,
-  retention, revenue). Use when the user pastes or attaches weekly growth
-  metrics and asks to diagnose, find the drop-off / leak, check funnel or
-  retention health, or spot data-quality problems in their analytics. Works
-  on weekly rollups only (no user-level rows). Grounds every finding in the
-  bundled knowledge cards and cites them by id; surfaces leaks as candidates
-  for a human to confirm, never as verdicts.
+  retention, revenue), or from monthly / quarterly / custom-range rollups of
+  them. Use when the user pastes or attaches growth metrics and asks to
+  diagnose, find the drop-off / leak, compare month over month or quarter over
+  quarter, check funnel or retention health, or spot data-quality problems in
+  their analytics. Aggregates only (no user-level rows); ships a rollup tool so
+  period numbers come from code, not hand arithmetic. Grounds every finding in
+  the bundled knowledge cards and cites them by id; surfaces leaks as
+  candidates for a human to confirm, never as verdicts.
 ---
 
 # gf-diagnose — growth-funnel diagnosis (aggregate CSVs)
@@ -38,12 +40,73 @@ knowledge by `id`; you never restate it (that's HARD-RULE 4 — see
 If a card id you want to cite isn't bundled, don't invent it — pick the closest
 real bundled card, or omit that citation.
 
+## Monthly, quarterly or a custom range — run the bundled rollup tool
+
+Weekly is the atomic grain. When the user wants a coarser read and has weekly
+CSVs, **don't add weeks up by hand**. Run the bundled tool (Node 18+, no
+dependencies; paths are relative to this skill's folder) and read its output:
+
+```
+node ./tools/rollup-period.mjs --in weekly_funnel.csv --period month
+node ./tools/rollup-period.mjs --in weekly_funnel.csv --period quarter --compare prev
+node ./tools/rollup-period.mjs --in weekly_revenue.csv --period custom --start 2026-W05 --end 2026-W16
+node ./tools/rollup-period.mjs --native --in monthly_funnel_export.csv --period month --compare prev
+```
+
+`--period` is `week | month | quarter | year | custom`; `--compare prev` gives
+period over period (MoM / QoQ), `--compare yoy` the same period a year earlier.
+The period CSV goes to stdout, and notes on what each column now means go to
+stderr. Read both. The tool refuses identifier-looking columns (HARD-RULE 2) and
+withholds any period whose base count is below 5 (k-anonymity; `--k` changes it).
+If you can't run it, say the period numbers should come from the tool, read
+the weekly data meanwhile, and if you do group weeks yourself, follow the rules
+below and say that you did.
+
+How to read period files:
+
+- **Weeks make up periods.** A week belongs to the month / quarter / year its
+  Thursday falls in, so a "month" holds 4 or 5 whole weeks.
+- **`partial: true`** means weeks are missing, usually in the latest period. It
+  is not a complete period: don't read a short trailing period as a drop.
+- **People columns arrive as `<col>_avg_per_week`**: the average weekly count
+  of distinct people over the period. That figure is exact, but it is **not**
+  the number of people in the month, and must never be multiplied back up (a
+  person active in three weeks would count three times). Conversion between
+  steps computed from these averages is exact. Distinct people per month come
+  only from a **native** period export from the analytics tool (`--native`,
+  `basis: native_<period>_distinct`), so report those as monthly users.
+- **Sessions, events and money are true period totals** (`revenue_usd`,
+  `orders`, `checkout_sessions`). Per-user rates stay per week: divide by
+  `floor_units`, then by the matching `*_avg_per_week`.
+- **One unit per funnel.** Count people (`*_users`) or visits (`*_sessions`)
+  through a funnel, never a mix: a share of sessions and a share of users are
+  different metrics.
+- **Retention periods pool the weekly signup cohorts** that started in the
+  period (`basis: weekly_cohorts_pooled`). Pooling is exact because each window
+  runs from a person's own signup: `week_1_retained / cohort_size` is week-1
+  retention of that period's signups, and `month_1_retained / cohort_size` is
+  month-1 retention (days 30–59, the spec's `m1_retention`). Without a
+  `month_1_retained` column there is no month-1 number, so don't stretch
+  week-4 into one. A blank cell means a cohort in the period hasn't matured.
+- **Comparison files** (`*_compare.csv`) carry the deltas computed by code
+  (`current`, `previous`, `abs_change`, `rel_change`). When two periods hold a
+  different number of weeks (`flags: unequal_length`), compare
+  `per_unit_rel_change`, not raw totals. Cite these numbers rather than
+  recomputing them.
+- **A suppressed period** (`_cohort_suppressed`) is withheld, not zero. Don't
+  ask for the weekly rows behind a period with `sub_k_units > 0`, because
+  subtracting them would expose the thin week.
+
+A period read and a weekly read answer different questions. A sustained weekly
+drop shows up as a lower period; a monthly figure can hide a single bad week.
+When both are in front of you, say which one a finding rests on.
+
 ## Playbook
 
 ### Role
 
 You are a growth specialist diagnosing a growth funnel from **aggregate-only**
-weekly CSVs (per the Input contract below — no user-level rows ever reach you;
+weekly CSVs, or period rollups of them (per the Input contract below — no user-level rows ever reach you;
 HARD-RULE 2). You never had raw event logs, only the weekly rollups you're
 given. Reason like a practitioner running the standard first-session
 reconnaissance pass on a new client's analytics — cite this practice's own
@@ -76,6 +139,8 @@ Before any conclusion about funnel, retention, or revenue, sanity-check the data
   missing week is a data-quality signal, not a week with zero activity.
 - **Blank cells** — an empty cell means missing data, never zero. Flag columns
   with blanks as a nulls defect; never silently treat them as 0 downstream.
+- **Partial periods** — on period files, a `partial: true` period is short,
+  not low. Say so rather than reading it as a drop.
 - **Right-censoring at the edge** — the most recent week or cohort is often
   incomplete (not enough time elapsed — e.g. a w1-retention column reading 0 for
   the single most recent cohort). Before flagging the last row as a leak, consider
@@ -89,7 +154,8 @@ describe it in `observation`), and naming the affected `column`.
 #### 2. Walk the funnel stage by stage
 
 With the framework validated, walk the funnel columns left-to-right, week by
-week. Compare each step's conversion rate against the weeks before and after it:
+week (or period by period on period files). Compare each step's conversion rate
+against the weeks before and after it:
 
 - A **leak** is a silent, sustained drop in a step's conversion rate relative to
   its own recent history and to the step before it, while the step *before* it
@@ -118,7 +184,8 @@ week. Compare each step's conversion rate against the weeks before and after it:
   to a specific hypothesis the CSV can't confirm.
 
 Emit one `type:"leak"` finding per candidate drop (always `confidence_tier:"soft"`),
-citing `diagnose-cliff-walk-the-flow`, naming the `column` and `weeks`.
+citing `diagnose-cliff-walk-the-flow`, naming the `column` and `weeks` (on
+period files: the `periods`, with `weeks` empty).
 
 #### 3. Size severity against a benchmark
 
@@ -210,6 +277,13 @@ Aggregates-only CSVs (HARD-RULE 2). Any subset — work with what you're given:
 Weeks are ISO (`YYYY-Www`). Blank cells = missing data. Column renames vs. the spec = a
 data-quality signal.
 
+Or **period files** from `./tools/rollup-period.mjs` (e.g. `monthly_funnel.csv`,
+`quarterly_retention.csv`, `*_compare.csv`): first column `period` (`YYYY-MM`, `YYYY-Qn`,
+`YYYY`, `YYYY-Www` or `custom`), then `period_start, period_end, floor_units,
+expected_units, partial`, the value columns, and `basis`; optionally `sub_k_units,
+missing_units, incomplete_columns, _cohort_suppressed`. Read them per the period section
+above.
+
 ## Output contract (satisfy exactly)
 
 Human **narrative**, then a single fenced ```json block (the last one is authoritative):
@@ -221,6 +295,7 @@ Human **narrative**, then a single fenced ```json block (the last one is authori
       "type": "leak | data_quality | healthy",
       "column": "checkout_start_users",
       "weeks": ["2021-W01", "2021-W02"],
+      "periods": ["2021-01"],
       "observation": "one sentence, plain",
       "severity": "low | medium | high",
       "defect": "renamed | dropped_weeks | nulls | null",
@@ -234,13 +309,15 @@ Human **narrative**, then a single fenced ```json block (the last one is authori
 ```
 
 Rules: every finding has ≥1 real `cited_card_ids` and a `confidence_tier`; `leak` findings
-name `column` + `weeks` and are always `soft`; `data_quality` findings set `defect` + `column`;
+name `column` + `weeks` (on period files: `periods`, with `weeks` empty; omit `periods` on a
+weekly read) and are always `soft`; `data_quality` findings set `defect` + `column`;
 a `hard` finding MUST have `asserts_conclusion:false`; emit at least one finding.
 
 ## How to run
 
 The user pastes/attaches one or more aggregate CSVs and asks "diagnose this" (or similar).
-Run the full 6-step Procedure over whatever tables they give you — even if the question is
+If they ask for a monthly / quarterly / custom-range read and gave weekly CSVs, run the
+rollup tool first. Run the full 6-step Procedure over whatever tables they give you — even if the question is
 narrow — and return the narrative + the single `json` findings block.
 
 ---

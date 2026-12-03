@@ -12,7 +12,7 @@
     {
       "name": "glg-flow-growth-specialists",
       "source": "./",
-      "description": "Funnel diagnosis + the AARRR growth-specialist suite (activation, retention, monetization, acquisition, referral) as installable, evidence-grounded skills.",
+      "description": "Funnel diagnosis, experiment read-out + the AARRR growth-specialist suite (activation, retention, monetization, acquisition, referral) as installable, evidence-grounded skills.",
       "license": "MIT",
       "keywords": ["growth", "plg", "saas", "aarrr", "funnel"]
     }
