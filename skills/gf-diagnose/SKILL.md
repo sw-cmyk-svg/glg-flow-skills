@@ -67,7 +67,18 @@ How to read period files:
 - **Weeks make up periods.** A week belongs to the month / quarter / year its
   Thursday falls in, so a "month" holds 4 or 5 whole weeks.
 - **`partial: true`** means weeks are missing, usually in the latest period. It
-  is not a complete period: don't read a short trailing period as a drop.
+  is not a complete period: don't read a short trailing period as a drop, and
+  never file it as a `leak`.
+- **A leak on period files needs the weekly leak's shape.** Every step wobbles
+  a few percent between periods from ordinary noise, and two or three periods
+  don't show how big that noise is. A `leak` is a step whose conversion falls
+  well out of line with the others in a complete period while the steps before
+  it hold. A small move, a move shared across the funnel, or a move that
+  reverses is noise: report the funnel `healthy`.
+- **A hunch is not a finding.** Something only worth re-checking goes in the
+  narrative, with a note that the weekly data would settle it, never as
+  `type:"leak"`. If your narrative says it isn't a leak, there is no `leak`
+  finding.
 - **People columns arrive as `<col>_avg_per_week`**: the average weekly count
   of distinct people over the period. That figure is exact, but it is **not**
   the number of people in the month, and must never be multiplied back up (a
