@@ -75,6 +75,24 @@ aggregates-only privacy boundary is enforced in code, beneath the model, so it h
 The ready-to-install Codex/Cursor/Gemini bundles ship with the full kit; this public repo is the
 Claude Code plugin.
 
+## Running it on a schedule
+
+To get the diagnosis every week without asking, use a Claude **scheduled task** (Cowork, on paid
+plans): at claude.ai/scheduled-task, with these skills installed where the task can use them, give
+it a prompt such as *"Use gf-diagnose on the weekly funnel CSV in my files and report on the last
+complete week"*, and set it to weekly. Three things keep the result honest:
+
+- **Refresh the file before each run.** The sampler reads files, not your warehouse, so a task over
+  the same CSV gives the same answer every week. Replace it with the new export first.
+- **Export through the last complete week.** `gf-diagnose` already treats a short latest week as
+  too early rather than as a drop, but a clean export avoids the question.
+- **Read each run before you act on it.** Nobody is there to answer a follow-up question, and the
+  skills were evaluated in a conversation, not in an unattended run.
+
+In the full kit, the scheduled run reads a client's own warehouse views through the live-data
+connector and runs diagnose → propose experiments → report in the client's own account. That part
+isn't in this sampler.
+
 ## Try it in 30 seconds
 
 **Diagnose a PLG funnel** — `examples/sample-plg-funnel.csv` has a signup→activation drop over the
